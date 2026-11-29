@@ -4,29 +4,13 @@
 // on the GPU to the Vertex Shader
 cbuffer ExternalData : register(b0)
 {
-    float4x4	World;				// A change in transform
-    float4x4	ViewMatrix;			// A camera view matrix
-    float4x4	ProjectionMatrix;	// A camera projection matrix
-    float4x4	WorldInvTranspose;	// An inverse of the world transform
+    float4x4	World;					// A change in transform
+    float4x4	ViewMatrix;				// A camera view matrix
+    float4x4	ProjectionMatrix;		// A camera projection matrix
+    float4x4	WorldInvTranspose;		// An inverse of the world transform
+    float4x4	LightViewMatrix;		// A light view matrix
+    float4x4	LightProjectionMatrix;	// A light projection matrix
 }
-
-// Struct representing a single vertex worth of data
-// - This should match the vertex definition in our C++ code
-// - By "match", I mean the size, order and number of members
-// - The name of the struct itself is unimportant, but should be descriptive
-// - Each variable must have a semantic, which defines its usage
-struct VertexShaderInput
-{ 
-	// Data type
-	//  |
-	//  |   Name          Semantic
-	//  |    |                |
-	//  v    v                v
-	float3 localPosition	: POSITION;     // XYZ position
-	float2 uv				: TEXCOORD;		// RG uv
-    float3 normal			: NORMAL;		// RGB normal
-    float3 tangent			: TANGENT;		// A line across teh vertex
-};
 
 // --------------------------------------------------------
 // The entry point (main method) for our vertex shader
@@ -50,6 +34,9 @@ VertexToPixel main( VertexShaderInput input )
 	//   a perspective projection matrix, which we'll get to in the future).
     matrix wvp = mul(ProjectionMatrix, mul(ViewMatrix, World));
     output.screenPosition = mul(wvp, float4(input.localPosition, 1.0f));
+	
+    matrix shadowWVP = mul(LightProjectionMatrix, mul(LightViewMatrix, World));
+    output.shadowMapPos = mul(shadowWVP, float4(input.localPosition, 1.0f));
 	
     output.uv = input.uv;
     output.normal = mul((float3x3) WorldInvTranspose, input.normal);

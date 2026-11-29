@@ -35,6 +35,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* filePath);
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* filePath);
 	void FillAndBindNextConstantBuffer(void* data, unsigned int dataSizeInBytes, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot);
+	void RenderShadowMap();
 
 	// Note the usage of ComPtr below
 	//  - This is a smart pointer for objects that abide by the
@@ -54,6 +55,17 @@ private:
 	std::shared_ptr<Sky> skybox;
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> skyVertexShader;
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> skyPixelShader;
+
+	// Shadow Mapping related content
+	Microsoft::WRL::ComPtr<ID3D11VertexShader> shadowVS;
+	Microsoft::WRL::ComPtr<ID3D11DepthStencilView> shadowDSV;
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> shadowSRV;
+	Microsoft::WRL::ComPtr<ID3D11RasterizerState> shadowRasterizer;
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowSampler;
+	DirectX::XMFLOAT4X4 lightViewMatrix;
+	DirectX::XMFLOAT4X4 lightProjectionMatrix;
+	int shadowMapResolution;
+	float lightProjectionSize;
 
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 

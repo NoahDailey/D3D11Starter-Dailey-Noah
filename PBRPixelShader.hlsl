@@ -24,7 +24,9 @@ Texture2D Albedo            : register(t0); // "t" registers for textures
 Texture2D NormalMap         : register(t1);
 Texture2D RoughnessMap      : register(t2);
 Texture2D MetalnessMap      : register(t3);
+Texture2D ShadowMap         : register(t4);
 SamplerState BasicSampler   : register(s0); // "s" registers for samplers
+SamplerComparisonState ShadowSampler : register(s1);
 
 // --------------------------------------------------------
 // The entry point (main method) for our pixel shader
@@ -37,6 +39,23 @@ SamplerState BasicSampler   : register(s0); // "s" registers for samplers
 // --------------------------------------------------------
 float4 main(VertexToPixel input) : SV_TARGET
 {
+    // Perform the perspective divide (divide by w) ourselves
+    input.shadowMapPos /= input.shadowMapPos.w;
+    
+    // Convert the normalized device coordinates to UVs for sampling
+    float2 shadowUV = input.shadowMapPos.xy * 0.5f + 0.5f;
+    shadowUV.y = 1 - shadowUV.y; // Flip the Y
+    
+    // Grab the distances we need: light-to-pixel and closest-surface;
+    float distToLight = input.shadowMapPos.z;
+    float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
+    
+    // Get a ratio of comparison results using SampleCmpLevelZero()
+    float shadowAmount = ShadowMap.SampleCmpLevelZero(
+        ShadowSampler,
+        shadowUV,
+        distToLight).r;
+    
     // Determine the proper normal and tangent values
     input.normal = normalize(input.normal);
     input.tangent = normalize(input.tangent - dot(input.tangent, input.normal) * input.normal);
@@ -81,8 +100,16 @@ float4 main(VertexToPixel input) : SV_TARGET
     {
         if (lights[i].Type == 0)
         {
-            finalColor += DirLightPBR(lights[i], finalNormals, CameraPosition, input.worldPosiiton,
+            float3 lightResult = DirLightPBR(lights[i], finalNormals, CameraPosition, input.worldPosiiton,
                 surfaceColor, specularColor, roughness, metalness);
+            
+            // If this is the first light, apply the shadowing result
+            if (i == 0)
+            {
+                lightResult *= shadowAmount;
+            }
+            
+            // Add the light's result to the total light for this pixel
         }
         
         if (lights[i].Type == 1)

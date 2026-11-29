@@ -10,10 +10,12 @@
 /// </summary>
 struct VSExternalData
 {
-	DirectX::XMFLOAT4X4		World;				// A change in transform
-	DirectX::XMFLOAT4X4		ViewMatrix;			// A camera view matrix
-	DirectX::XMFLOAT4X4		ProjectionMatrix;	// A camera projection matrix
-	DirectX::XMFLOAT4X4		WorldInvTranspose;	// An inverse of the world transform
+	DirectX::XMFLOAT4X4		World;					// A change in transform
+	DirectX::XMFLOAT4X4		ViewMatrix;				// A camera view matrix
+	DirectX::XMFLOAT4X4		ProjectionMatrix;		// A camera projection matrix
+	DirectX::XMFLOAT4X4		WorldInvTranspose;		// An inverse of the world transform
+	DirectX::XMFLOAT4X4		LightViewMatrix;		// A light view matrix
+	DirectX::XMFLOAT4X4		LightProjectionMatrix;	// A light projection matrix
 };
 
 /// <summary>
