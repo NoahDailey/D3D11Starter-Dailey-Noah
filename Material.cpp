@@ -41,7 +41,7 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>* Material::GetTextureSRVs()
     return textureSRVs;
 }
 
-Microsoft::WRL::ComPtr<ID3D11SamplerState>* Material::GetSamplers()
+std::unordered_map<unsigned int, Microsoft::WRL::ComPtr<ID3D11SamplerState>> Material::GetSamplers()
 {
     return samplers;
 }
@@ -99,7 +99,7 @@ void Material::BindTexturesAndSamplers()
     }
     
     // Set the samplers
-    for (int i = 0; i < 16; i++) {
-        Graphics::Context->PSSetSamplers(i, 1, samplers[i].GetAddressOf());
+    for (auto& s : samplers) {
+            Graphics::Context->PSSetSamplers(s.first, 1, s.second.GetAddressOf());
     }
 }

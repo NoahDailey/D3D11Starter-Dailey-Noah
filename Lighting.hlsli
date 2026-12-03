@@ -27,7 +27,7 @@ struct Light
 // Create functions that we can use for our light calculations
 float Diffuse(float3 normal, float3 lightDirection)
 {
-    return saturate(dot(normal, -lightDirection));
+    return saturate(dot(normal, lightDirection));
 }
 
 float3 Specular(float scale, float3 camDirection, float3 lightDirection, float3 normal, float3 color, float intensity)
@@ -152,12 +152,12 @@ float3 MicrofacetBRDF(float3 n, float3 l, float3 v, float roughness, float3 f0)
 
     float3 specularResult = (D * F * G) / 4;
     
-    return specularResult * saturate(dot(n, l));
+    return specularResult * max(dot(n, l), 0);
 }
 
 float3 DirLightPBR(Light light, float3 normal, float3 cameraPos, float3 worldPos, float3 surfaceColor, float3 specColor, float roughness, float metalness)
 {
-    float3 lightDirection = normalize(light.Direction);
+    float3 lightDirection = normalize(-light.Direction);
     float3 camDirection = normalize(cameraPos - worldPos);
     
     float3 h = normalize(camDirection + lightDirection);
@@ -166,7 +166,7 @@ float3 DirLightPBR(Light light, float3 normal, float3 cameraPos, float3 worldPos
     float3 spec = MicrofacetBRDF(normal, lightDirection, camDirection, roughness, specColor);
     
     float3 F = F_Schlick(camDirection, h, specColor);
-    float3 balanceDiffuse = DiffuseEnergyConserve(diffuse, F, metalness);
+    float3 balanceDiffuse = DiffuseEnergyConserve(diffuse, spec, metalness);
     
     float3 total = (balanceDiffuse * surfaceColor + spec) * light.Intensity * light.Color;
     return total;

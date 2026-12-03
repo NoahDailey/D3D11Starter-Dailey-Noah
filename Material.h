@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d11_1.h>
 #include <wrl/client.h>
+#include <unordered_map>
 
 #include "DirectXMath.h"
 
@@ -15,7 +16,8 @@ private:
 	// - The array sizes below correspond to the maximum number of SRVs and samplers that can
 	// be used simultaneously (during a single draw). This is NOT the maximum number in memory.
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> textureSRVs[128];
-	Microsoft::WRL::ComPtr<ID3D11SamplerState> samplers[16];
+	//Microsoft::WRL::ComPtr<ID3D11SamplerState> samplers[16];
+	std::unordered_map<unsigned int, Microsoft::WRL::ComPtr<ID3D11SamplerState>> samplers;
 
 	DirectX::XMFLOAT2 uvScale = DirectX::XMFLOAT2(1, 1);
 	DirectX::XMFLOAT2 uvOffset = DirectX::XMFLOAT2(0, 0);
@@ -30,7 +32,7 @@ public:
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> GetVertexShader();
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> GetPixelShader();
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>* GetTextureSRVs();
-	Microsoft::WRL::ComPtr<ID3D11SamplerState>* GetSamplers();
+	std::unordered_map<unsigned int, Microsoft::WRL::ComPtr<ID3D11SamplerState>> GetSamplers();
 	DirectX::XMFLOAT2 GetUVScale() const;
 	DirectX::XMFLOAT2 GetUVOffset() const;
 
