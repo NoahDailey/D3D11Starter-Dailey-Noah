@@ -124,7 +124,7 @@ Game::Game()
 		shadowDesc.Width = shadowMapResolution; // Ideally a power of 2 (like 1024)
 		shadowDesc.Height = shadowMapResolution; // Ideally a power of 2 (like 1024)
 		shadowDesc.ArraySize = 1;
-		shadowDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+		shadowDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL|D3D11_BIND_SHADER_RESOURCE;
 		shadowDesc.CPUAccessFlags = 0;
 		shadowDesc.Format = DXGI_FORMAT_R32_TYPELESS;
 		shadowDesc.MipLevels = 1;
@@ -164,6 +164,7 @@ Game::Game()
 		shadowRastDesc.CullMode = D3D11_CULL_BACK;
 		shadowRastDesc.DepthClipEnable = false; // Keep out-of-frustum objects!
 		shadowRastDesc.DepthBias = 1000; // Min. precision units, now world units!
+		shadowRastDesc.DepthBiasClamp = 0.0f;
 		shadowRastDesc.SlopeScaledDepthBias = 1.0f; // Bias more based on slope
 		Graphics::Device->CreateRasterizerState(&shadowRastDesc, &shadowRasterizer);
 
@@ -400,21 +401,7 @@ void Game::LoadShadersAndCreateGeometry()
 		directionalLight1.Color = XMFLOAT3(1.0f, 1.0f, 1.0f);
 		directionalLight1.Intensity = 1.0f;
 
-		Light directionalLight2 = {};
-		directionalLight2.Type = 0;
-		directionalLight2.Direction = XMFLOAT3(-1.0f, 1.0f, 0.0f);
-		directionalLight2.Color = XMFLOAT3(1.0f, 0.0f, 0.0f);
-		directionalLight2.Intensity = 1.0f;
-
-		Light directionalLight3 = {};
-		directionalLight3.Type = 0;
-		directionalLight3.Direction = XMFLOAT3(0.0f, 1.0f, 0.0f);
-		directionalLight3.Color = XMFLOAT3(0.0f, 0.0f, 1.0f);
-		directionalLight3.Intensity = 1.0f;
-
 		lights.push_back(directionalLight1);
-		//lights.push_back(directionalLight2);
-		//lights.push_back(directionalLight3);
 	}
 }
 
@@ -844,8 +831,8 @@ void Game::Draw(float deltaTime, float totalTime)
 void Game::RenderShadowMap() 
 {
 	// Clear the Shadow Map Resources
-	Graphics::Context->ClearDepthStencilView(shadowDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 	Graphics::Context->OMSetRenderTargets(0, 0, shadowDSV.Get());
+	Graphics::Context->ClearDepthStencilView(shadowDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 	Graphics::Context->RSSetState(shadowRasterizer.Get());
 
 	// Change the viewport
@@ -854,6 +841,7 @@ void Game::RenderShadowMap()
 	viewport.TopLeftY = 0.0f;
 	viewport.Width = (float)shadowMapResolution;
 	viewport.Height = (float)shadowMapResolution;
+	viewport.MinDepth = 0.0f;
 	viewport.MaxDepth = 1.0f;
 	Graphics::Context->RSSetViewports(1, &viewport);
 
@@ -882,12 +870,12 @@ void Game::RenderShadowMap()
 	}
 
 	// Reset the Pipeline
-	viewport.Width = (float)Window::Width();
-	viewport.Height = (float)Window::Height();
-	Graphics::Context->RSSetViewports(1, &viewport);
 	Graphics::Context->OMSetRenderTargets(
 		1,
 		Graphics::BackBufferRTV.GetAddressOf(),
 		Graphics::DepthBufferDSV.Get());
+	viewport.Width = (float)Window::Width();
+	viewport.Height = (float)Window::Height();
+	Graphics::Context->RSSetViewports(1, &viewport);
 	Graphics::Context->RSSetState(0);
 }

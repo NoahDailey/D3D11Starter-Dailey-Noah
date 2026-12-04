@@ -74,7 +74,7 @@ float4 main(VertexToPixel input) : SV_TARGET
     
     // Grab the distances we need: light-to-pixel and closest-surface;
     float distToLight = input.shadowMapPos.z;
-    //float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
+    float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
     //if(distShadowMap < distToLight)
     //   return float4(0, 0, 0, 1);
     
@@ -83,7 +83,7 @@ float4 main(VertexToPixel input) : SV_TARGET
         ShadowSampler,
         shadowUV,
         distToLight);
-    
+        
     // Lighting calculations
     // Value to be used as the final color applied to the material
     float3 finalColor = float3(0, 0, 0);
