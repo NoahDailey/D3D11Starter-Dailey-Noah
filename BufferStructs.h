@@ -48,3 +48,19 @@ struct PSExternalData
 	DirectX::XMFLOAT2		UVScale;
 	DirectX::XMFLOAT2		UVOffset;
 };
+
+/// <summary>
+/// A struct that contains data that will be sent and kept
+/// on the GPU for the Blur Post Processing Shader
+/// </summary>
+struct BlurPSExternalData
+{
+	int blueRadius;
+	float pixelWidth;
+	float pixelHeight;
+};
+
+struct SolarizePSExternalData
+{
+	float threshold;
+};

@@ -36,6 +36,8 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* filePath);
 	void FillAndBindNextConstantBuffer(void* data, unsigned int dataSizeInBytes, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot);
 	void RenderShadowMap();
+	void CreateShadowResources();
+	void UpdatePostProcessResources();
 
 	// Note the usage of ComPtr below
 	//  - This is a smart pointer for objects that abide by the
@@ -50,6 +52,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShaderCustom;
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShaderCombinedTexture;
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShaderPBR;
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> defaultPPPS;
 
 	// Skybox related content
 	std::shared_ptr<Sky> skybox;
@@ -67,6 +70,19 @@ private:
 	int shadowMapResolution;
 	float lightProjectionSize;
 
+	// Post Process related content
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> ppSampler;
+	Microsoft::WRL::ComPtr<ID3D11VertexShader> ppVS;
+
+	// Specific Blur content
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> blurPS;
+	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> ppRTV; // For rendering
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ppSRV; // For sampling
+	int blurDistance;
+
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelizePS;
+	float threshold;
+
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 
 	Microsoft::WRL::ComPtr<ID3D11Buffer> VSConstantBuffer;
@@ -79,6 +95,9 @@ private:
 	std::vector<DirectX::XMFLOAT4> colorTints;
 	DirectX::XMFLOAT3 offset;
 	bool drawSkybox;
+	bool postProcessing;
+	bool blurEffect;
+	bool pixelizeEffect;
 
 	// Create shared_ptr vector for the mesh shapes
 	std::vector<std::shared_ptr<Mesh>> meshes;

@@ -29,7 +29,6 @@ Game::Game()
 	backgroundColor = { 0.4f, 0.6f, 0.75f, 1.0f };
 	demoVisible = false;
 	menuStyle = 1;
-	drawSkybox = true;
 	colorTints.push_back({ 1.0f,1.0f,1.0f,1.0f });
 	colorTints.push_back({ 1.0f, 0.0f, 0.0f, 1.0f});
 	colorTints.push_back({ 0.0f, 1.0f, 0.0f, 1.0f });
@@ -37,6 +36,11 @@ Game::Game()
 	offset = { 1.0f, 0.0f, 0.0f };
 	shadowMapResolution = 1024;
 	lightProjectionSize = 10.0f; // Tweak as needed for my scene
+	drawSkybox = true;
+	postProcessing = true;
+	blurEffect = false;
+	blurDistance = 0;
+	pixelizeEffect = false;
 
 	// Helper methods for loading shaders, creating some basic
 	// geometry to draw and some simple camera matrices.
@@ -119,70 +123,19 @@ Game::Game()
 	activeCamera = 0;
 
 	// Create Shadow Map Data
-	{
-		D3D11_TEXTURE2D_DESC shadowDesc = {};
-		shadowDesc.Width = shadowMapResolution; // Ideally a power of 2 (like 1024)
-		shadowDesc.Height = shadowMapResolution; // Ideally a power of 2 (like 1024)
-		shadowDesc.ArraySize = 1;
-		shadowDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL|D3D11_BIND_SHADER_RESOURCE;
-		shadowDesc.CPUAccessFlags = 0;
-		shadowDesc.Format = DXGI_FORMAT_R32_TYPELESS;
-		shadowDesc.MipLevels = 1;
-		shadowDesc.MiscFlags = 0;
-		shadowDesc.SampleDesc.Count = 1;
-		shadowDesc.SampleDesc.Quality = 0;
-		shadowDesc.Usage = D3D11_USAGE_DEFAULT;
-		Microsoft::WRL::ComPtr<ID3D11Texture2D> shadowTexture;
-		Graphics::Device->CreateTexture2D(&shadowDesc, 0, shadowTexture.GetAddressOf());
+	CreateShadowResources();
 
-		// Create the depth/stencil view
-		D3D11_DEPTH_STENCIL_VIEW_DESC shadowDSDesc = {};
-		shadowDSDesc.Format = DXGI_FORMAT_D32_FLOAT;
-		shadowDSDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
-		shadowDSDesc.Texture2D.MipSlice = 0;
-		Graphics::Device->CreateDepthStencilView(shadowTexture.Get(), &shadowDSDesc, shadowDSV.GetAddressOf());
+	// Sampler state for post processing
+	D3D11_SAMPLER_DESC ppSampDesc = {};
+	ppSampDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+	ppSampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+	ppSampDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	ppSampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	ppSampDesc.MaxLOD = D3D11_FLOAT32_MAX;
+	Graphics::Device->CreateSamplerState(&ppSampDesc, ppSampler.GetAddressOf());
 
-		// Create the SRV for the shadow map
-		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-		srvDesc.Format = DXGI_FORMAT_R32_FLOAT;
-		srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-		srvDesc.Texture2D.MipLevels = 1;
-		srvDesc.Texture2D.MostDetailedMip = 0;
-		Graphics::Device->CreateShaderResourceView(shadowTexture.Get(), &srvDesc, shadowSRV.GetAddressOf());
-
-		D3D11_SAMPLER_DESC shadowSampDesc = {};
-		shadowSampDesc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
-		shadowSampDesc.ComparisonFunc = D3D11_COMPARISON_LESS;
-		shadowSampDesc.AddressU = D3D11_TEXTURE_ADDRESS_BORDER;
-		shadowSampDesc.AddressV = D3D11_TEXTURE_ADDRESS_BORDER;
-		shadowSampDesc.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
-		shadowSampDesc.BorderColor[0] = 1.0f; // Only need the first component
-		Graphics::Device->CreateSamplerState(&shadowSampDesc, shadowSampler.GetAddressOf());
-
-		D3D11_RASTERIZER_DESC shadowRastDesc = {};
-		shadowRastDesc.FillMode = D3D11_FILL_SOLID;
-		shadowRastDesc.CullMode = D3D11_CULL_BACK;
-		shadowRastDesc.DepthClipEnable = false; // Keep out-of-frustum objects!
-		shadowRastDesc.DepthBias = 1000; // Min. precision units, now world units!
-		shadowRastDesc.DepthBiasClamp = 0.0f;
-		shadowRastDesc.SlopeScaledDepthBias = 1.0f; // Bias more based on slope
-		Graphics::Device->CreateRasterizerState(&shadowRastDesc, &shadowRasterizer);
-
-		// Create the light view matrix
-		XMMATRIX lightView = XMMatrixLookToLH(
-			-XMLoadFloat3(&lights[0].Direction) * 20,
-			XMLoadFloat3(&lights[0].Direction),
-			XMVectorSet(0, 1, 0, 0));
-		XMStoreFloat4x4(&lightViewMatrix, lightView);
-
-		// Create the light projection matrix
-		XMMATRIX lightProjection = XMMatrixOrthographicLH(
-			lightProjectionSize,
-			lightProjectionSize,
-			0.1f,
-			100.0f);
-		XMStoreFloat4x4(&lightProjectionMatrix, lightProjection);
-	}
+	// Post Processing setup call
+	UpdatePostProcessResources();
 }
 
 // --------------------------------------------------------
@@ -197,6 +150,109 @@ Game::~Game()
 	ImGui_ImplDX11_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
+}
+
+void Game::CreateShadowResources()
+{
+	D3D11_TEXTURE2D_DESC shadowDesc = {};
+	shadowDesc.Width = shadowMapResolution; // Ideally a power of 2 (like 1024)
+	shadowDesc.Height = shadowMapResolution; // Ideally a power of 2 (like 1024)
+	shadowDesc.ArraySize = 1;
+	shadowDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+	shadowDesc.CPUAccessFlags = 0;
+	shadowDesc.Format = DXGI_FORMAT_R32_TYPELESS;
+	shadowDesc.MipLevels = 1;
+	shadowDesc.MiscFlags = 0;
+	shadowDesc.SampleDesc.Count = 1;
+	shadowDesc.SampleDesc.Quality = 0;
+	shadowDesc.Usage = D3D11_USAGE_DEFAULT;
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> shadowTexture;
+	Graphics::Device->CreateTexture2D(&shadowDesc, 0, shadowTexture.GetAddressOf());
+
+	// Create the depth/stencil view
+	D3D11_DEPTH_STENCIL_VIEW_DESC shadowDSDesc = {};
+	shadowDSDesc.Format = DXGI_FORMAT_D32_FLOAT;
+	shadowDSDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+	shadowDSDesc.Texture2D.MipSlice = 0;
+	Graphics::Device->CreateDepthStencilView(shadowTexture.Get(), &shadowDSDesc, shadowDSV.GetAddressOf());
+
+	// Create the SRV for the shadow map
+	D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+	srvDesc.Format = DXGI_FORMAT_R32_FLOAT;
+	srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+	srvDesc.Texture2D.MipLevels = 1;
+	srvDesc.Texture2D.MostDetailedMip = 0;
+	Graphics::Device->CreateShaderResourceView(shadowTexture.Get(), &srvDesc, shadowSRV.GetAddressOf());
+
+	D3D11_SAMPLER_DESC shadowSampDesc = {};
+	shadowSampDesc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
+	shadowSampDesc.ComparisonFunc = D3D11_COMPARISON_LESS;
+	shadowSampDesc.AddressU = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.AddressV = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.BorderColor[0] = 1.0f; // Only need the first component
+	Graphics::Device->CreateSamplerState(&shadowSampDesc, shadowSampler.GetAddressOf());
+
+	D3D11_RASTERIZER_DESC shadowRastDesc = {};
+	shadowRastDesc.FillMode = D3D11_FILL_SOLID;
+	shadowRastDesc.CullMode = D3D11_CULL_BACK;
+	shadowRastDesc.DepthClipEnable = false; // Keep out-of-frustum objects!
+	shadowRastDesc.DepthBias = 1000; // Min. precision units, now world units!
+	shadowRastDesc.DepthBiasClamp = 0.0f;
+	shadowRastDesc.SlopeScaledDepthBias = 1.0f; // Bias more based on slope
+	Graphics::Device->CreateRasterizerState(&shadowRastDesc, &shadowRasterizer);
+
+	// Create the light view matrix
+	XMMATRIX lightView = XMMatrixLookToLH(
+		-XMLoadFloat3(&lights[0].Direction) * 20,
+		XMLoadFloat3(&lights[0].Direction),
+		XMVectorSet(0, 1, 0, 0));
+	XMStoreFloat4x4(&lightViewMatrix, lightView);
+
+	// Create the light projection matrix
+	XMMATRIX lightProjection = XMMatrixOrthographicLH(
+		lightProjectionSize,
+		lightProjectionSize,
+		0.1f,
+		100.0f);
+	XMStoreFloat4x4(&lightProjectionMatrix, lightProjection);
+}
+
+void Game::UpdatePostProcessResources()
+{
+	// Reset the old resources
+	ppRTV.Reset();
+	ppSRV.Reset();
+
+	// Describe the texture we're creating
+	D3D11_TEXTURE2D_DESC textureDesc = {};
+	textureDesc.Width = Window::Width();
+	textureDesc.Height = Window::Height();
+	textureDesc.ArraySize = 1;
+	textureDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+	textureDesc.CPUAccessFlags = 0;
+	textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	textureDesc.MipLevels = 1;
+	textureDesc.MiscFlags = 0;
+	textureDesc.SampleDesc.Count = 1;
+	textureDesc.SampleDesc.Quality = 0;
+	textureDesc.Usage = D3D11_USAGE_DEFAULT;
+
+	// Create the resource (no need to track it after the views are created below)
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> ppTexture;
+	Graphics::Device->CreateTexture2D(&textureDesc, 0, ppTexture.GetAddressOf());
+
+	// Create the Render Target View
+	D3D11_RENDER_TARGET_VIEW_DESC rtvDesc = {};
+	rtvDesc.Format = textureDesc.Format;
+	rtvDesc.Texture2D.MipSlice = 0;
+	rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+	Graphics::Device->CreateRenderTargetView(ppTexture.Get(), &rtvDesc, ppRTV.GetAddressOf());
+
+	// Create the Shader Resource View
+	// By passing it a null description for the SRV, we
+	// get a "default" SRV that has access to the entire resource
+	Graphics::Device->CreateShaderResourceView(ppTexture.Get(), 0, ppSRV.ReleaseAndGetAddressOf());
 }
 
 // --------------------------------------------------------
@@ -217,6 +273,7 @@ void Game::LoadShadersAndCreateGeometry()
 		vertexShader = LoadVertexShader(FixPath(L"VertexShader.cso").c_str());
 		skyVertexShader = LoadVertexShader(FixPath(L"SkyVertexShader.cso").c_str());
 		shadowVS = LoadVertexShader(FixPath(L"ShadowVertexShader.cso").c_str());
+		ppVS = LoadVertexShader(FixPath(L"FullscreenVertexShader.cso").c_str());
 
 		// Load the Pixel Shaders via a helper method to make it easier
 		pixelShader = LoadPixelShader(FixPath(L"PixelShader.cso").c_str());
@@ -226,6 +283,9 @@ void Game::LoadShadersAndCreateGeometry()
 		pixelShaderCombinedTexture = LoadPixelShader(FixPath(L"CombinedTexturePS.cso").c_str());
 		skyPixelShader = LoadPixelShader(FixPath(L"SkyPixelShader.cso").c_str());
 		pixelShaderPBR = LoadPixelShader(FixPath(L"PBRPixelShader.cso").c_str());
+		defaultPPPS = LoadPixelShader(FixPath(L"PPDefaultPixelShader.cso").c_str());
+		blurPS = LoadPixelShader(FixPath(L"PPBlurPixelShader.cso").c_str());
+		pixelizePS = LoadPixelShader(FixPath(L"PPPixelizePixelShader.cso").c_str());
 	}
 
 	// Create Geometry
@@ -586,12 +646,23 @@ void Game::ImGuiCreate(float deltaTime)
 			}
 		} 
 
-		// Create a new menu for Materials and Textures
 		if (ImGui::CollapsingHeader("Skybox")) {
 			ImGui::Checkbox("Toggle Skybox", &drawSkybox);
 		}
 
-		ImGui::Image(shadowSRV.Get(), ImVec2(512, 512));
+		if (ImGui::CollapsingHeader("Shadow Mapping (INCOMPLETE)")) {
+			ImGui::Image(shadowSRV.Get(), ImVec2(512, 512));
+		}
+
+		if (ImGui::CollapsingHeader("Post Processing Settings")) {
+			ImGui::Checkbox("Post Processing", &postProcessing);
+			ImGui::Checkbox("Blur Toggle", &blurEffect);
+			ImGui::SliderInt("Blur Distance", &blurDistance, 0, 50);
+			ImVec2 size;
+			size.x = ImGui::GetWindowWidth() - 50;
+			size.y = size.x / Window::AspectRatio();
+			ImGui::Image(ppSRV.Get(), size);
+		}
 	}
 	ImGui::End();
 }
@@ -691,6 +762,8 @@ void Game::OnResize()
 		if (camera != nullptr)
 			camera->UpdateProjectionMatrix(Window::AspectRatio());
 	}
+
+	UpdatePostProcessResources();
 }
 
 // --------------------------------------------------------
@@ -740,11 +813,17 @@ void Game::Draw(float deltaTime, float totalTime)
 
 	Graphics::Context->ClearRenderTargetView(Graphics::BackBufferRTV.Get(),	&backgroundColor.x);
 	Graphics::Context->ClearDepthStencilView(Graphics::DepthBufferDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+	if (postProcessing)
+	{
+		Graphics::Context->ClearRenderTargetView(ppRTV.Get(), &backgroundColor.x);
 
-	RenderShadowMap();
+		Graphics::Context->OMSetRenderTargets(1, ppRTV.GetAddressOf(), Graphics::DepthBufferDSV.Get());
+	}
 
-	Graphics::Context->PSSetShaderResources(4, 1, shadowSRV.GetAddressOf());
-	Graphics::Context->PSSetSamplers(1, 1, shadowSampler.GetAddressOf());
+	//RenderShadowMap();
+
+	//Graphics::Context->PSSetShaderResources(4, 1, shadowSRV.GetAddressOf());
+	//Graphics::Context->PSSetSamplers(1, 1, shadowSampler.GetAddressOf());
 
 	for(std::shared_ptr<GameEntities> gameEntity : gameObjects) {
 		// Bind the required samplers and textures for the gameObject
@@ -760,8 +839,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		vsData.ViewMatrix = cameras[activeCamera]->GetViewMatrix();
 		vsData.ProjectionMatrix = cameras[activeCamera]->GetProjectionMatrix();
 		vsData.WorldInvTranspose = gameEntity->GetTransform()->GetWorldInverseTransposeMatrix();
-		vsData.LightViewMatrix = lightViewMatrix;
-		vsData.LightProjectionMatrix = lightProjectionMatrix;
+		//vsData.LightViewMatrix = lightViewMatrix;
+		//vsData.LightProjectionMatrix = lightProjectionMatrix;
 
 		FillAndBindNextConstantBuffer(
 			&vsData,
@@ -806,12 +885,47 @@ void Game::Draw(float deltaTime, float totalTime)
 		skybox->Draw();
 	}
 
-	ID3D11ShaderResourceView* nullSRV[16] = {};
-	Graphics::Context->PSSetShaderResources(0, 16, nullSRV);
-
 	// Frame END
 	// - These should happen exactly ONCE PER FRAME
 	// - At the very end of the frame (after drawing *everything*)
+	if (postProcessing)
+	{
+		Graphics::Context->OMSetRenderTargets(1, Graphics::BackBufferRTV.GetAddressOf(), 0);
+
+		// Activate shaders and bind resources
+		Graphics::Context->VSSetShader(ppVS.Get(), 0, 0);
+		Graphics::Context->PSSetShader(defaultPPPS.Get(), 0, 0);;
+		Graphics::Context->PSSetShaderResources(0, 1, ppSRV.GetAddressOf());
+		Graphics::Context->PSSetSamplers(0, 1, ppSampler.GetAddressOf());
+
+		if (blurEffect) 
+		{
+			Graphics::Context->PSSetShader(blurPS.Get(), 0, 0);
+
+			// Also set any required cbuffer data here! (not shown)
+			// Set the data for the Pixel Shader constant buffer
+			BlurPSExternalData bppData{};
+			bppData.blueRadius = blurDistance;
+			bppData.pixelWidth = 2.0f / Window::Width();
+			bppData.pixelHeight = 2.0f / Window::Height();
+
+			FillAndBindNextConstantBuffer(
+				&bppData,
+				sizeof(BlurPSExternalData),
+				D3D11_PIXEL_SHADER,
+				0);
+		}
+
+		if (pixelizeEffect)
+		{
+		}
+
+		Graphics::Context->Draw(3, 0); // Draw exactly 3 vertices (one triangle)
+	}
+
+	ID3D11ShaderResourceView* nullSRV[16] = {};
+	Graphics::Context->PSSetShaderResources(0, 16, nullSRV);
+
 	ImGui::Render(); // Truns this frame's UI into rednerable triangles
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData()); // Draws it to the screen
 

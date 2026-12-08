@@ -66,23 +66,23 @@ float4 main(VertexToPixel input) : SV_TARGET
     float3 specularColor = lerp(0.04f, surfaceColor.rgb, metalness);
     
     // Perform the perspective divide (divide by w) ourselves
-    input.shadowMapPos /= input.shadowMapPos.w;
+    //input.shadowMapPos /= input.shadowMapPos.w;
     
     // Convert the normalized device coordinates to UVs for sampling
-    float2 shadowUV = input.shadowMapPos.xy * 0.5f + 0.5f;
-    shadowUV.y = 1.0f - shadowUV.y; // Flip the Y
+    //float2 shadowUV = input.shadowMapPos.xy * 0.5f + 0.5f;
+    //shadowUV.y = 1.0f - shadowUV.y; // Flip the Y
     
     // Grab the distances we need: light-to-pixel and closest-surface;
-    float distToLight = input.shadowMapPos.z;
-    float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
+    //float distToLight = input.shadowMapPos.z;
+    //float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
     //if(distShadowMap < distToLight)
     //   return float4(0, 0, 0, 1);
     
     // Get a ratio of comparison results using SampleCmpLevelZero()
-    float shadowAmount = ShadowMap.SampleCmpLevelZero(
-        ShadowSampler,
-        shadowUV,
-        distToLight);
+    //float shadowAmount = ShadowMap.SampleCmpLevelZero(
+        //ShadowSampler,
+        //shadowUV,
+        //distToLight);
         
     // Lighting calculations
     // Value to be used as the final color applied to the material
@@ -106,7 +106,7 @@ float4 main(VertexToPixel input) : SV_TARGET
             // If this is the first light, apply the shadowing result
             if (i == 0)
             {
-                lightResult *= shadowAmount;
+            //    lightResult *= shadowAmount;
             }
             
             // Add the light's result to the total light for this pixel
