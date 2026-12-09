@@ -81,7 +81,8 @@ private:
 	int blurDistance;
 
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelizePS;
-	int pixelCount;
+	int pixelCountWidth;
+	int pixelCountHeight;
 
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 

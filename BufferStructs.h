@@ -62,5 +62,6 @@ struct BlurPSExternalData
 
 struct PixelizePSExternalData
 {
-	int pixelCount;
+	int pixelCountWidth;
+	int pixelCountHeight;
 };

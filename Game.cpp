@@ -42,7 +42,8 @@ Game::Game()
 	blurEffect = true;
 	blurDistance = 0;
 	pixelizeEffect = false;
-	pixelCount = Window::Width();
+	pixelCountWidth = Window::Width();
+	pixelCountHeight = Window::Height();
 
 	// Helper methods for loading shaders, creating some basic
 	// geometry to draw and some simple camera matrices.
@@ -661,7 +662,8 @@ void Game::ImGuiCreate(float deltaTime)
 			ImGui::RadioButton("Blur", &postProcessEffect, 0); ImGui::SameLine();
 			ImGui::RadioButton("Pixilization", &postProcessEffect, 1);
 			ImGui::SliderInt("Blur Distance", &blurDistance, 0, 50);
-			ImGui::SliderInt("Pixel Count", &pixelCount, 1, Window::Width());
+			ImGui::SliderInt("Pixel Count Width", &pixelCountWidth, 1, Window::Width());
+			ImGui::SliderInt("Pixel Count Height", &pixelCountHeight, 1, Window::Height());
 			ImVec2 size;
 			size.x = ImGui::GetWindowWidth() - 50;
 			size.y = size.x / Window::AspectRatio();
@@ -925,7 +927,8 @@ void Game::Draw(float deltaTime, float totalTime)
 			Graphics::Context->PSSetShader(pixelizePS.Get(), 0, 0);
 
 			PixelizePSExternalData pData{};
-			pData.pixelCount = pixelCount;
+			pData.pixelCountWidth = pixelCountWidth;
+			pData.pixelCountHeight = pixelCountHeight;
 
 			FillAndBindNextConstantBuffer(
 				&pData,
