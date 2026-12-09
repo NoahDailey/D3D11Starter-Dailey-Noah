@@ -81,7 +81,7 @@ private:
 	int blurDistance;
 
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelizePS;
-	float threshold;
+	int pixelCount;
 
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 
@@ -96,6 +96,7 @@ private:
 	DirectX::XMFLOAT3 offset;
 	bool drawSkybox;
 	bool postProcessing;
+	int postProcessEffect;
 	bool blurEffect;
 	bool pixelizeEffect;
 

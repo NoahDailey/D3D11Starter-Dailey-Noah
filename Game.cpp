@@ -37,10 +37,12 @@ Game::Game()
 	shadowMapResolution = 1024;
 	lightProjectionSize = 10.0f; // Tweak as needed for my scene
 	drawSkybox = true;
-	postProcessing = true;
-	blurEffect = false;
+	postProcessing = false;
+	postProcessEffect = 0;
+	blurEffect = true;
 	blurDistance = 0;
 	pixelizeEffect = false;
+	pixelCount = Window::Width();
 
 	// Helper methods for loading shaders, creating some basic
 	// geometry to draw and some simple camera matrices.
@@ -650,14 +652,16 @@ void Game::ImGuiCreate(float deltaTime)
 			ImGui::Checkbox("Toggle Skybox", &drawSkybox);
 		}
 
-		if (ImGui::CollapsingHeader("Shadow Mapping (INCOMPLETE)")) {
+		if (ImGui::CollapsingHeader("Shadow Mapping")) {
 			ImGui::Image(shadowSRV.Get(), ImVec2(512, 512));
 		}
 
 		if (ImGui::CollapsingHeader("Post Processing Settings")) {
 			ImGui::Checkbox("Post Processing", &postProcessing);
-			ImGui::Checkbox("Blur Toggle", &blurEffect);
+			ImGui::RadioButton("Blur", &postProcessEffect, 0); ImGui::SameLine();
+			ImGui::RadioButton("Pixilization", &postProcessEffect, 1);
 			ImGui::SliderInt("Blur Distance", &blurDistance, 0, 50);
+			ImGui::SliderInt("Pixel Count", &pixelCount, 1, Window::Width());
 			ImVec2 size;
 			size.x = ImGui::GetWindowWidth() - 50;
 			size.y = size.x / Window::AspectRatio();
@@ -822,12 +826,12 @@ void Game::Draw(float deltaTime, float totalTime)
 
 	//RenderShadowMap();
 
-	//Graphics::Context->PSSetShaderResources(4, 1, shadowSRV.GetAddressOf());
-	//Graphics::Context->PSSetSamplers(1, 1, shadowSampler.GetAddressOf());
-
 	for(std::shared_ptr<GameEntities> gameEntity : gameObjects) {
 		// Bind the required samplers and textures for the gameObject
 		gameEntity->GetMaterial()->BindTexturesAndSamplers();
+
+		//Graphics::Context->PSSetShaderResources(4, 1, shadowSRV.GetAddressOf());
+		//Graphics::Context->PSSetSamplers(1, 1, shadowSampler.GetAddressOf());
 
 		// Set the vertex shader and pixel shader
 		Graphics::Context->VSSetShader(gameEntity->GetMaterial()->GetVertexShader().Get(), 0, 0);
@@ -839,8 +843,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		vsData.ViewMatrix = cameras[activeCamera]->GetViewMatrix();
 		vsData.ProjectionMatrix = cameras[activeCamera]->GetProjectionMatrix();
 		vsData.WorldInvTranspose = gameEntity->GetTransform()->GetWorldInverseTransposeMatrix();
-		//vsData.LightViewMatrix = lightViewMatrix;
-		//vsData.LightProjectionMatrix = lightProjectionMatrix;
+		vsData.LightViewMatrix = lightViewMatrix;
+		vsData.LightProjectionMatrix = lightProjectionMatrix;
 
 		FillAndBindNextConstantBuffer(
 			&vsData,
@@ -894,11 +898,11 @@ void Game::Draw(float deltaTime, float totalTime)
 
 		// Activate shaders and bind resources
 		Graphics::Context->VSSetShader(ppVS.Get(), 0, 0);
-		Graphics::Context->PSSetShader(defaultPPPS.Get(), 0, 0);;
+		Graphics::Context->PSSetShader(defaultPPPS.Get(), 0, 0);
 		Graphics::Context->PSSetShaderResources(0, 1, ppSRV.GetAddressOf());
 		Graphics::Context->PSSetSamplers(0, 1, ppSampler.GetAddressOf());
 
-		if (blurEffect) 
+		if (postProcessEffect == 0) 
 		{
 			Graphics::Context->PSSetShader(blurPS.Get(), 0, 0);
 
@@ -916,8 +920,18 @@ void Game::Draw(float deltaTime, float totalTime)
 				0);
 		}
 
-		if (pixelizeEffect)
+		if (postProcessEffect == 1)
 		{
+			Graphics::Context->PSSetShader(pixelizePS.Get(), 0, 0);
+
+			PixelizePSExternalData pData{};
+			pData.pixelCount = pixelCount;
+
+			FillAndBindNextConstantBuffer(
+				&pData,
+				sizeof(BlurPSExternalData),
+				D3D11_PIXEL_SHADER,
+				0);
 		}
 
 		Graphics::Context->Draw(3, 0); // Draw exactly 3 vertices (one triangle)

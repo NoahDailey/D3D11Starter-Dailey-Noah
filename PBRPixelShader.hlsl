@@ -106,7 +106,7 @@ float4 main(VertexToPixel input) : SV_TARGET
             // If this is the first light, apply the shadowing result
             if (i == 0)
             {
-            //    lightResult *= shadowAmount;
+                //lightResult *= shadowAmount;
             }
             
             // Add the light's result to the total light for this pixel

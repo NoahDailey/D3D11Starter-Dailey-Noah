@@ -1,7 +1,6 @@
 cbuffer externalData : register(b0)
 {
-    float pixelWidth;
-    float pixelHeight;
+    int pixelCount;
 }
 
 struct VertexToPixel
@@ -15,14 +14,7 @@ SamplerState ClampSampler : register(s0);
 
 float4 main(VertexToPixel input) : SV_TARGET
 {    
-    float4 color = Pixels.Sample(ClampSampler, input.uv);
-    
-    //if (color.a > threshold)
-    //{
-    //    color.r = 255 - color.r;
-    //    color.g = 255 - color.g;
-    //    color.b = 255 - color.b;
-    //}
-    
-    return sin(color * 3.1415926 / 255) * 255;
+    float2 pixelUV = (floor(input.uv * pixelCount) + 0.5) / pixelCount;
+    float4 color = Pixels.Sample(ClampSampler, pixelUV);
+    return color;
 }

@@ -60,7 +60,7 @@ struct BlurPSExternalData
 	float pixelHeight;
 };
 
-struct SolarizePSExternalData
+struct PixelizePSExternalData
 {
-	float threshold;
+	int pixelCount;
 };
